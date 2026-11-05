@@ -86,15 +86,6 @@ pub enum LatticeReadError {
     #[error("the file contained no records")]
     EmptyFile,
 
-    /// Lattice representation was not a square.
-    #[error("lattice width ({width}) and height ({height}) do not match")]
-    NotSquare {
-        /// Width of the lattice representation.
-        width: usize,
-        /// Height of the lattice representation.
-        height: usize,
-    },
-
     /// Found invalid value in the lattice.
     #[error("encountered an invalid value: {0}")]
     InvalidValue(#[source] Box<dyn Error + Send + Sync>),
@@ -166,13 +157,9 @@ where
         return Err(LatticeReadError::EmptyFile);
     }
 
-    let (width, height) = batches.iter().fold((0, 0), |count, batch| (
-        count.0 + batch.num_rows(),
-        count.1 + batch.num_columns()
-    ));
-    if width != height {
-        return Err(LatticeReadError::NotSquare { width, height });
-    }
+    // Rows are split across batches, but every batch has all the columns
+    let width = batches.iter().map(|batch| batch.num_rows()).sum();
+    let height = batches[0].num_columns();
 
     let mut row_offset = 0;
     let mut lat = Lattice::<T>::new(width, height);
